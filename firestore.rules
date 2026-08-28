@@ -1,0 +1,36 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isActiveSmartShiftMember() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/smartshift_members/$(request.auth.uid))
+        && get(/databases/$(database)/documents/smartshift_members/$(request.auth.uid)).data.active == true;
+    }
+
+    // 各ユーザーは自分自身の利用許可情報だけ確認できます。
+    // 利用者の追加・active変更は Firebase Console から管理者が行ってください。
+    match /smartshift_members/{uid} {
+      allow read: if isSignedIn() && request.auth.uid == uid;
+      allow write: if false;
+    }
+
+    // SmartShift Care の共有マスター
+    match /smartshift/{document} {
+      allow read, write: if isActiveSmartShiftMember();
+    }
+
+    // 日別のシフト・備考
+    match /smartshift_days/{date} {
+      allow read, write: if isActiveSmartShiftMember();
+    }
+
+    // その他のデータは拒否
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

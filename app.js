@@ -322,6 +322,15 @@ function setCloudStatus(status, detail = "") {
     }
     if (bannerText) bannerText.textContent = message;
     if (modalStatus) modalStatus.textContent = message;
+
+    // クラウド共有版は未ログイン時にログイン画面を自動表示する
+    // （GitHub Pagesで開いたのにローカル版として使い続ける事故を防ぐ）
+    if (status === "signed_out") {
+        setTimeout(() => {
+            const overlay = document.getElementById("modal-overlay-cloud");
+            if (overlay && !overlay.classList.contains("show")) openCloudModal();
+        }, 0);
+    }
 }
 
 function updateCloudAuthUI(user) {

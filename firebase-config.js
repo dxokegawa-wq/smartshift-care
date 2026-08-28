@@ -1,26 +1,13 @@
 /**
  * SmartShift Care - Firebase configuration
- *
- * Firebase Console > Project settings > Your apps > Web app から取得した
- * firebaseConfig を下記に貼り付けてください。
- *
- * 例:
- * window.SMARTSHIFT_FIREBASE_CONFIG = {
- *   apiKey: "...",
- *   authDomain: "your-project.firebaseapp.com",
- *   projectId: "your-project",
- *   storageBucket: "your-project.firebasestorage.app",
- *   messagingSenderId: "...",
- *   appId: "..."
- * };
- *
- * 未入力のままでも、アプリ内の「クラウド設定」から各PCに設定できます。
+ * Project: SmartShift Care
+ * 2026-08-28 configured
  */
 window.SMARTSHIFT_FIREBASE_CONFIG = {
-    apiKey: "",
-    authDomain: "",
-    projectId: "",
-    storageBucket: "",
-    messagingSenderId: "",
-    appId: ""
+  apiKey: "AIzaSyCf5DTrvee9P5ovI-iR5G4IO0RuxlnUiwY",
+  authDomain: "smartshift-care.firebaseapp.com",
+  projectId: "smartshift-care",
+  storageBucket: "smartshift-care.firebasestorage.app",
+  messagingSenderId: "834753867535",
+  appId: "1:834753867535:web:96d54926c57df6a56187a"
 };

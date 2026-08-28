@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SmartShift Care クラウド共有 初期設定ガイド</title>
+<style>
+body{font-family:"Noto Sans JP","Yu Gothic",sans-serif;background:#f5f7fb;color:#172033;margin:0;line-height:1.7}
+main{max-width:920px;margin:32px auto;padding:0 18px 60px}.hero,.card{background:#fff;border:1px solid #dfe5ef;border-radius:16px;box-shadow:0 4px 18px rgba(15,23,42,.06)}
+.hero{padding:28px 32px;margin-bottom:18px}.hero h1{margin:0 0 8px;font-size:28px}.hero p{margin:0;color:#5b667a}.card{padding:22px 26px;margin:14px 0}.card h2{margin:0 0 10px;font-size:20px;color:#1d4ed8}.card h3{margin:18px 0 7px;font-size:15px}.step{display:flex;gap:14px;margin:14px 0}.num{flex:0 0 32px;height:32px;border-radius:50%;background:#2563eb;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800}.body{flex:1}.warn{background:#fff7ed;border-color:#fed7aa}.danger{background:#fff1f2;border-color:#fecdd3}.ok{background:#ecfdf5;border-color:#a7f3d0}code,pre{font-family:Consolas,monospace}pre{background:#0f172a;color:#e2e8f0;border-radius:10px;padding:14px;overflow:auto;font-size:12px}.mini{font-size:13px;color:#667085}.tag{display:inline-block;padding:2px 8px;border-radius:999px;background:#e0f2fe;color:#0369a1;font-size:12px;font-weight:700}.check{font-weight:700;color:#047857}ul{padding-left:22px}
+</style>
+</head>
+<body><main>
+<div class="hero"><span class="tag">2026-08-28版</span><h1>SmartShift Care 複数PC共有 初期設定</h1><p>GitHub Pagesにはアプリだけ、利用者データはFirebaseへ保存する構成です。</p></div>
+<div class="card warn"><h2>切替前に必ずバックアップ</h2><p>現在使っている旧版SmartShift Careを開き、上部の<strong>「バックアップ」</strong>からJSONファイルを保存してください。クラウド版へ最初のデータを移す際に使用します。</p></div>
+<div class="card"><h2>1. Firebaseプロジェクトを作成</h2><div class="step"><div class="num">1</div><div class="body">Firebase Consoleで新しいプロジェクトを作成します。無料のSparkプランから開始できます。</div></div><div class="step"><div class="num">2</div><div class="body">プロジェクト設定から<strong>Webアプリ</strong>を追加し、表示される <code>firebaseConfig</code> を控えます。</div></div></div>
+<div class="card"><h2>2. Authenticationを有効化</h2><div class="step"><div class="num">1</div><div class="body">Firebase Console → Authentication → Sign-in method で<strong>Email/Password</strong>を有効化します。</div></div><div class="step"><div class="num">2</div><div class="body">Authentication → Users から、SmartShift Careを使う人のメールアドレスとパスワードを管理者が作成します。アプリ側には新規登録ボタンを付けていません。</div></div></div>
+<div class="card"><h2>3. Firestoreを作成してルールを設定</h2><p>Firestore Databaseを作成後、このフォルダーの <code>firestore.rules</code> の内容をRulesへ貼り付けて公開してください。</p><p class="mini">このルールにより、ログインしただけではシフトデータへアクセスできず、次の「利用許可UID」登録が必要になります。</p></div>
+<div class="card"><h2>4. 利用許可UIDを登録</h2><p>各ユーザーのUIDをAuthentication画面で確認し、Firestoreに次のドキュメントを作成します。</p><pre>コレクション: smartshift_members
+ドキュメントID: ユーザーのUID
+フィールド: active  (Boolean)  true</pre><p>名前を管理したい場合は <code>name</code> フィールドを追加しても問題ありません。</p></div>
+<div class="card"><h2>5. Firebase設定をアプリへ入れる</h2><h3>おすすめ：GitHubへ載せる前に1回だけ設定</h3><p><code>firebase-config.js</code> を開いて、Firebase Consoleの値を貼り付けます。</p><pre>window.SMARTSHIFT_FIREBASE_CONFIG = {
+  apiKey: "...",
+  authDomain: "xxxxx.firebaseapp.com",
+  projectId: "xxxxx",
+  storageBucket: "xxxxx.firebasestorage.app",
+  messagingSenderId: "...",
+  appId: "..."
+};</pre><p class="mini">Firebaseのconfigは接続先を示す情報で、パスワードではありません。実際の保護はAuthenticationとFirestore Rulesで行います。</p></div>
+<div class="card"><h2>6. GitHub Pagesへ公開</h2><p>このフォルダー内のファイルをGitHubリポジトリへ置き、GitHub Pagesを有効化してください。公開後は各PCで同じURLを開きます。</p><p><strong>Firebase Console → Authentication → Settings → Authorized domains</strong> に、GitHub Pagesのドメイン（例: <code>会社名.github.io</code>）を追加してください。</p></div>
+<div class="card ok"><h2>7. 最初の1台だけデータ移行</h2><div class="step"><div class="num">1</div><div class="body">GitHub PagesのSmartShift Careを開き、クラウドボタンからログインします。</div></div><div class="step"><div class="num">2</div><div class="body">旧版で保存したJSONを<strong>「復元」</strong>します。</div></div><div class="step"><div class="num">3</div><div class="body">「クラウドに初期データがありません」と表示されたら、<strong>「このPCのデータを初期登録」</strong>を押します。</div></div><p class="check">ここまで完了すれば、2台目以降は同じURLでログインするだけです。</p></div>
+<div class="card"><h2>8. 日常運用</h2><ul><li>緑色の「同期済」表示ならクラウド共有中です。</li><li>他PCで変更すると、現在のPCにも自動反映されます。</li><li>同じ日のデータを同時に編集して競合した場合、無条件に上書きせず警告を出します。</li><li>オフライン時はローカル状態を保持し、オンライン復帰後に再同期を試みます。</li><li>念のため定期的に「バックアップ」も保存してください。</li></ul></div>
+<div class="card danger"><h2>GitHubへ置かないもの</h2><p>利用者氏名、住所、入院情報、シフトJSONなどの実データをGitHubリポジトリへ直接アップロードしないでください。本クラウド版では実データはFirestoreへ保存します。</p></div>
+</main></body></html>
