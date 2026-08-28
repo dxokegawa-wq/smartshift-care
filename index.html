@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>訪問介護シフト管理システム - SmartShift Care</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+</head>
+<body>
+    <div class="app-container" id="app-root">
+        <header class="app-header" id="app-main-header">
+            <div class="logo-section">
+                <button id="btn-open-calendar" class="btn btn-icon-only" title="カレンダーを開く" style="background:none; border:none; padding:0; cursor:pointer; color:var(--primary);">
+                    <i data-lucide="calendar-range" size="26"></i>
+                </button>
+                <h1>SmartShift Care</h1>
+            </div>
+            
+            <div class="day-selector-container" style="display: flex; align-items: center; gap: 10px;">
+                <button class="btn btn-icon-only" id="btn-prev-day" title="前日へ"><i data-lucide="chevron-left"></i></button>
+                <input type="date" id="current-date-input" class="form-control" style="width: auto; cursor: pointer;">
+                <span id="current-day-display" style="font-weight: bold; font-size: 1.1em; color: var(--text-dark);"></span>
+                <button class="btn btn-icon-only" id="btn-next-day" title="翌日へ"><i data-lucide="chevron-right"></i></button>
+            </div>
+            
+            <div class="header-controls">
+                <button class="btn" id="btn-copy-last-week" style="background-color: #e3f2fd; color: #0056b3; border-color: #b6d4fe;">
+                    <i data-lucide="copy"></i>先週コピー
+                </button>
+                <button class="btn btn-accent" id="btn-auto-schedule"><i data-lucide="sparkles"></i>自動作成(当日)</button>
+                <button class="btn btn-accent" id="btn-auto-schedule-week" style="background:#7c3aed;"><i data-lucide="calendar-check"></i>自動作成(1週間)</button>
+                <button class="btn btn-primary" id="btn-export-excel"><i data-lucide="printer"></i>印刷(当日)</button>
+                <button class="btn btn-primary" id="btn-print-week"><i data-lucide="printer"></i>印刷(1週間)</button>
+                <button class="btn btn-primary" id="btn-save-image" style="background:#06c755;"><i data-lucide="image"></i>画像で保存(当日)</button>
+                <input type="file" id="excel-file-input" style="display: none;" accept=".xlsx, .xls">
+                <button class="btn btn-master" id="btn-add-helper"><i data-lucide="user-plus"></i>ヘルパー追加</button>
+                <button class="btn btn-master" id="btn-add-client-master"><i data-lucide="book-user"></i>利用者追加</button>
+                <button class="btn btn-spot" id="btn-add-spot"><i data-lucide="circle-plus"></i>スポット追加</button>
+                <button class="btn btn-ai" id="btn-ai-new-request"><i data-lucide="brain-circuit"></i>新規相談AI</button>
+                <button class="btn" id="btn-show-helper-list"><i data-lucide="users"></i>ヘルパー一覧</button>
+                <button class="btn" id="btn-show-client-list"><i data-lucide="list"></i>利用者一覧</button>
+                <button class="btn btn-suspension" id="btn-show-suspended"><i data-lucide="hospital"></i>休止中一覧</button>
+                <button class="btn cloud-status-button cloud-warn" id="btn-cloud-status" title="クラウド共有設定">
+                    <i data-lucide="cloud"></i><span id="cloud-status-label">クラウド確認中</span>
+                </button>
+                <button class="btn" id="btn-backup" title="バックアップ"><i data-lucide="save"></i>バックアップ</button>
+                <button class="btn" id="btn-restore-trigger" title="復元"><i data-lucide="folder-open"></i>復元</button>
+                <input type="file" id="restore-file-input" style="display:none;" accept=".json">
+                <button class="btn btn-danger btn-icon-only" id="btn-reset-data" title="リセット"><i data-lucide="rotate-ccw"></i></button>
+            </div>
+        </header>
+
+        <div class="instructions-banner">
+            <i data-lucide="info" size="16"></i>
+            <div class="instructions-text">
+                <strong>使い方:</strong> 利用者を登録し、ドラッグ&ドロップで担当へ割り当てます。スポット利用は「スポット追加」、入院状況は「休止中一覧」、新規相談時の担当候補は「新規相談AI」から確認できます。
+            </div>
+        </div>
+
+        <div class="cloud-sync-banner cloud-warn" id="cloud-sync-banner">
+            <i data-lucide="cloud-off" size="16"></i>
+            <span id="cloud-sync-banner-text">クラウド接続を確認しています。</span>
+            <button type="button" class="cloud-banner-action" onclick="openCloudModal()">設定・ログイン</button>
+        </div>
+
+        <div class="workspace">
+            <aside class="sidebar">
+                <!-- タブ切り替え -->
+                <div class="sidebar-tabs">
+                    <button class="sidebar-tab active" id="tab-unassigned" onclick="switchSidebarTab('unassigned')">
+                        未割り当て <span class="pool-count" id="unassigned-count">0 件</span>
+                    </button>
+                    <button class="sidebar-tab" id="tab-masters" onclick="switchSidebarTab('masters')">
+                        利用者追加 <span class="pool-count" id="master-count" style="background:#f3e8ff; color:#7c3aed; border-color:#c4b5fd;">0 件</span>
+                    </button>
+                </div>
+
+                <!-- 未割り当てパネル -->
+                <div id="panel-unassigned">
+                    <div class="pool-search-container">
+                        <input type="text" class="search-input" id="search-pool-input" placeholder="利用者名や備考で検索...">
+                    </div>
+                    <div class="pool-list" id="unassigned-pool-list" ondragover="event.preventDefault()"></div>
+                </div>
+
+                <!-- 利用者追加パネル -->
+                <div id="panel-masters" style="display:none; flex:1; overflow:hidden; display:none; flex-direction:column;">
+                    <div class="pool-search-container">
+                        <input type="text" class="search-input" id="search-master-input" placeholder="利用者名で検索...">
+                    </div>
+                    <div class="pool-list" id="master-pool-list"></div>
+                </div>
+            </aside>
+
+            <main class="main-view">
+                <div class="timeline-scroll-wrapper">
+                    <div class="timeline-header-outer">
+                        <div class="helper-column-header">
+                            <div class="helper-header-copy">
+                                <span>ヘルパー</span>
+                                <small id="helper-visible-summary">全員表示</small>
+                            </div>
+                            <div class="helper-fit-badge" title="全員表示モード固定">
+                                <i data-lucide="scan-line" size="13"></i><span>全員表示</span>
+                            </div>
+                        </div>
+                        <div class="time-slots-header">
+                            <div class="time-header-slot">7:30</div><div class="time-header-slot">8:30</div>
+                            <div class="time-header-slot">9:30</div><div class="time-header-slot">10:30</div>
+                            <div class="time-header-slot">11:30</div><div class="time-header-slot">12:30</div>
+                            <div class="time-header-slot">13:30</div><div class="time-header-slot">14:30</div>
+                            <div class="time-header-slot">15:30</div><div class="time-header-slot">16:30</div>
+                            <div class="time-header-slot">17:30</div><div class="time-header-slot" style="border-right: none;">18:30</div>
+                        </div>
+                    </div>
+                    <div class="timeline-grid" id="timeline-helper-grid"></div>
+                </div>
+                <div class="daily-remarks-panel collapsible-panel collapsed" id="daily-remarks-panel">
+                    <button class="daily-remarks-header panel-collapse-trigger" id="btn-toggle-daily-remarks" type="button" aria-expanded="false">
+                        <span class="panel-heading-main"><i data-lucide="clipboard-list" size="15"></i><span>本日の備考・注意事項</span></span>
+                        <span class="panel-heading-side"><span class="panel-mini-note">クリックで開く</span><i class="panel-chevron" data-lucide="chevron-down" size="15"></i></span>
+                    </button>
+                    <div class="daily-remarks-body collapsible-panel-body">
+                        <textarea id="daily-remarks-input" class="daily-remarks-textarea"
+                            placeholder="お休み・入院・通院・連絡事項などをここに記入（この日全体のメモ）"></textarea>
+                    </div>
+                </div>
+                <div class="warnings-panel collapsible-panel collapsed" id="warnings-panel">
+                    <button class="warnings-header panel-collapse-trigger" id="btn-toggle-warnings" type="button" aria-expanded="false">
+                        <span class="panel-heading-main"><i data-lucide="alert-triangle" size="15"></i><span>未割り当て・競合の警告</span></span>
+                        <span class="panel-heading-side"><span class="warnings-badge" id="warnings-count-badge">0 件</span><i class="panel-chevron" data-lucide="chevron-down" size="15"></i></span>
+                    </button>
+                    <div class="warnings-list collapsible-panel-body" id="warnings-items-list"></div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- ヘルパーモーダル -->
+    <div class="modal-overlay" id="modal-overlay-helper">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="helper-modal-title">ヘルパー情報</h3>
+                <button class="btn btn-icon-only" id="btn-close-helper-modal"><i data-lucide="x"></i></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="helper-form-id">
+                <div class="form-group">
+                    <label>名前</label>
+                    <input type="text" class="form-control" id="helper-form-name" required>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>性別</label>
+                        <select class="form-control" id="helper-form-gender">
+                            <option value="女性">女性</option><option value="男性">男性</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>区分</label>
+                        <input type="text" class="form-control" id="helper-form-role" placeholder="例：社員、登録ヘルパー">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>お休み</label>
+                        <input type="text" class="form-control" id="helper-form-offdays" placeholder="例：土日、月木金">
+                    </div>
+                    <div class="form-group">
+                        <label>経験年数</label>
+                        <select class="form-control" id="helper-form-experience">
+                            <option value="5年以上">5年以上</option>
+                            <option value="1年〜5年">1年〜5年</option>
+                            <option value="1年未満">1年未満</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>稼働時間</label>
+                    <input type="text" class="form-control" id="helper-form-workhours" placeholder="例：8:00 - 17:00、8:00 - 9:30、17:00 - 18:30">
+                </div>
+                <div class="form-group">
+                    <label>住い</label>
+                    <input type="text" class="form-control" id="helper-form-residence" placeholder="例：事務所近く、宮原">
+                </div>
+                <div class="form-group fixed-clients-group" id="helper-fixed-clients-group" style="display:none;">
+                    <label>固定訪問先（登録・バイト用）</label>
+                    <div class="fixed-client-note">自動作成では、ここで選択した利用者だけを担当します。未選択の場合、AIはこのヘルパーへ割り当てません。臨時変更はシフト画面から手動で行えます。</div>
+                    <div id="helper-fixed-client-checkboxes" class="helper-checkbox-list fixed-client-checkbox-list"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-danger" id="btn-delete-helper" style="display: none; margin-right: auto;">削除</button>
+                <button class="btn" id="btn-cancel-helper">キャンセル</button>
+                <button class="btn btn-primary" id="btn-save-helper">保存する</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- シフトモーダル（手動追加・編集） -->
+    <div class="modal-overlay" id="modal-overlay-visit">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="visit-modal-title">シフト情報</h3>
+                <button class="btn btn-icon-only" id="btn-close-visit-modal"><i data-lucide="x"></i></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="visit-form-id">
+                <div class="form-group">
+                    <label>利用者名</label>
+                    <input type="text" class="form-control" id="visit-form-client" required>
+                </div>
+                <div id="visit-available-helpers" class="available-helpers-box" style="display:none;"></div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>日付</label>
+                        <input type="text" class="form-control" id="visit-form-day">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>開始時間</label>
+                        <input type="time" class="form-control" id="visit-form-start" value="09:00" required>
+                    </div>
+                    <div class="form-group">
+                        <label>終了時間</label>
+                        <input type="time" class="form-control" id="visit-form-end" value="10:00" required>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>担当ヘルパー①</label>
+                    <select class="form-control" id="visit-form-helper"></select>
+                </div>
+                <div class="form-group">
+                    <label>担当ヘルパー② <span style="font-size:11px; color:var(--text-muted);">（ダブルヘルパーの場合）</span></label>
+                    <select class="form-control" id="visit-form-helper2"></select>
+                </div>
+                <div class="form-group">
+                    <label>備考</label>
+                    <input type="text" class="form-control" id="visit-form-remarks">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-danger" id="btn-delete-visit" style="display: none; margin-right: auto;">削除</button>
+                <button class="btn" id="btn-cancel-visit">キャンセル</button>
+                <button class="btn btn-primary" id="btn-save-visit">保存する</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 利用者追加モーダル -->
+    <div class="modal-overlay" id="modal-overlay-client">
+        <div class="modal-content modal-content-wide">
+            <div class="modal-header">
+                <h3 id="client-modal-title">利用者追加の登録</h3>
+                <button class="btn btn-icon-only" id="btn-close-client-modal"><i data-lucide="x"></i></button>
+            </div>
+            <div class="modal-body">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>利用者名</label>
+                        <input type="text" class="form-control" id="client-form-name" required placeholder="例：山田 花子">
+                    </div>
+                    <div class="form-group">
+                        <label>ふりがな <span style="font-size:11px; color:var(--text-muted);">（五十音順用）</span></label>
+                        <input type="text" class="form-control" id="client-form-kana" placeholder="例：やまだ はなこ">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>住所</label>
+                        <input type="text" class="form-control" id="client-form-address" placeholder="例：さいたま市大宮区">
+                    </div>
+                    <div class="form-group">
+                        <label>利用終了日 <span style="font-size:11px; color:var(--text-muted);">（翌日以降は自動反映しません）</span></label>
+                        <input type="date" class="form-control" id="client-form-end-date">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>対応可能ヘルパー <span style="font-size:11px; color:var(--text-muted);">（空欄=全員）</span></label>
+                    <div id="client-helper-checkboxes" class="helper-checkbox-list"></div>
+                </div>
+                <div class="form-group">
+                    <label>備考・特記事項</label>
+                    <input type="text" class="form-control" id="client-form-remarks" placeholder="例：男性NG、二人介助必要">
+                </div>
+                <div class="form-group">
+                    <label style="display:flex; align-items:center; justify-content:space-between;">
+                        <span>訪問スケジュール <span style="font-size:11px; color:var(--text-muted);">（曜日・時間を複数登録可）</span></span>
+                        <button class="btn btn-secondary" id="btn-add-time-pattern" style="padding: 4px 10px; font-size:12px;">
+                            <i data-lucide="plus" size="13"></i> 行追加
+                        </button>
+                    </label>
+                    <div class="schedule-table-header">
+                        <span>曜日（複数選択）</span><span>開始時間</span><span>終了時間</span><span></span>
+                    </div>
+                    <div id="time-patterns-container" class="patterns-container">
+                        <div style="text-align:center; color:var(--text-muted); font-size:12px; padding:12px;">
+                            「行追加」ボタンで訪問スケジュールを登録できます
+                        </div>
+                    </div>
+                </div>
+
+                <div class="client-rule-section">
+                    <div class="client-rule-heading">
+                        <div><strong>入院・休止期間</strong><span>期間中のシフトを消し、自動作成もしません</span></div>
+                        <button class="btn btn-secondary" id="btn-add-suspension-period" type="button"><i data-lucide="plus" size="13"></i>期間追加</button>
+                    </div>
+                    <div id="suspension-periods-container" class="client-rule-rows"></div>
+                </div>
+
+                <div class="client-rule-section">
+                    <div class="client-rule-heading">
+                        <div><strong>事前キャンセル日</strong><span>指定日のシフトを消し、自動作成もしません</span></div>
+                        <button class="btn btn-secondary" id="btn-add-cancellation-date" type="button"><i data-lucide="plus" size="13"></i>日付追加</button>
+                    </div>
+                    <div id="cancellation-dates-container" class="client-rule-rows"></div>
+                </div>
+
+                <div class="client-rule-section">
+                    <div class="client-rule-heading">
+                        <div><strong>その週だけ曜日変更</strong><span>元の訪問を止め、変更先の日へ1回だけ移動します</span></div>
+                        <button class="btn btn-secondary" id="btn-add-temporary-change" type="button"><i data-lucide="plus" size="13"></i>変更追加</button>
+                    </div>
+                    <div class="temporary-change-help">登録例：通常「火 13:30〜14:30」を、その週だけ木曜日へ変更する場合、元の日・変更先の日・対象パターンを選択します。</div>
+                    <div id="temporary-changes-container" class="client-rule-rows"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-danger" id="btn-delete-client" style="display: none; margin-right: auto;">完全削除</button>
+                <button class="btn" id="btn-cancel-client">キャンセル</button>
+                <button class="btn btn-primary" id="btn-save-client">保存する</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ヘルパー一覧モーダル -->
+    <div class="modal-overlay" id="modal-overlay-helper-list">
+        <div class="modal-content modal-content-wide">
+            <div class="modal-header">
+                <h3>ヘルパー一覧</h3>
+                <button class="btn btn-icon-only" id="btn-close-helper-list"><i data-lucide="x"></i></button>
+            </div>
+            <div class="modal-body" style="padding:0;">
+                <table class="list-table" id="helper-list-table">
+                    <thead>
+                        <tr>
+                            <th>名前</th>
+                            <th>性別</th>
+                            <th>区分</th>
+                            <th>固定訪問先</th>
+                            <th>お休み</th>
+                            <th>稼働時間</th>
+                            <th>住い</th>
+                            <th>経験年数</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="helper-list-body"></tbody>
+                </table>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-primary" onclick="openHelperModal(); document.getElementById('modal-overlay-helper-list').classList.remove('show')">
+                    <i data-lucide="user-plus"></i> ヘルパー追加
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 利用者一覧モーダル -->
+    <div class="modal-overlay" id="modal-overlay-client-list">
+        <div class="modal-content modal-content-wide">
+            <div class="modal-header">
+                <h3>利用者一覧</h3>
+                <button class="btn btn-icon-only" id="btn-close-client-list"><i data-lucide="x"></i></button>
+            </div>
+            <div class="modal-body" style="padding:0;">
+                <table class="list-table" id="client-list-table">
+                    <thead>
+                        <tr>
+                            <th>名前</th>
+                            <th>住所</th>
+                            <th>訪問曜日</th>
+                            <th>状態</th>
+                            <th>対応ヘルパー</th>
+                            <th>備考</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="client-list-body"></tbody>
+                </table>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-master" onclick="openClientModalFromList()">
+                    <i data-lucide="book-user"></i> 利用者追加
+                </button>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- 入院・休止中 利用者一覧 -->
+    <div class="modal-overlay" id="modal-overlay-suspended">
+        <div class="modal-content modal-content-wide modal-content-xl">
+            <div class="modal-header">
+                <div>
+                    <h3>入院・休止中 利用者一覧</h3>
+                    <div id="suspended-summary" class="modal-subtitle">現在の休止状況を確認できます</div>
+                </div>
+                <button class="btn btn-icon-only" id="btn-close-suspended"><i data-lucide="x"></i></button>
+            </div>
+            <div class="modal-body" style="padding:0;">
+                <div class="suspended-toolbar">
+                    <label>基準日 <input type="date" class="form-control" id="suspended-reference-date"></label>
+                    <select class="form-control" id="suspended-filter">
+                        <option value="current">現在休止中</option>
+                        <option value="future">今後の休止予定</option>
+                        <option value="all">全ての休止登録</option>
+                    </select>
+                </div>
+                <div class="table-scroll-wrap">
+                    <table class="list-table suspended-table">
+                        <thead><tr><th>利用者</th><th>状態</th><th>期間</th><th>理由</th><th>通常スケジュール</th><th>住所</th><th></th></tr></thead>
+                        <tbody id="suspended-list-body"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 新規相談 AI推薦 -->
+    <div class="modal-overlay" id="modal-overlay-ai-request">
+        <div class="modal-content modal-content-wide modal-content-xl">
+            <div class="modal-header">
+                <div>
+                    <h3>新規相談 AIヘルパー推薦</h3>
+                    <div class="modal-subtitle">希望日時・住所から担当候補を順位付けします</div>
+                </div>
+                <button class="btn btn-icon-only" id="btn-close-ai-request"><i data-lucide="x"></i></button>
+            </div>
+            <div class="modal-body ai-request-body">
+                <div class="form-row">
+                    <div class="form-group"><label>利用者名（任意）</label><input type="text" class="form-control" id="ai-request-name" placeholder="例：新規相談 山田様"></div>
+                    <div class="form-group"><label>利用希望日</label><input type="date" class="form-control" id="ai-request-date"></div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group"><label>開始時間</label><input type="time" class="form-control" id="ai-request-start" value="09:00"></div>
+                    <div class="form-group"><label>終了時間</label><input type="time" class="form-control" id="ai-request-end" value="10:00"></div>
+                </div>
+                <div class="form-group"><label>住所・エリア</label><input type="text" class="form-control" id="ai-request-address" placeholder="例：さいたま市見沼区蓮沼"></div>
+                <div class="form-row ai-condition-row">
+                    <label class="ai-check"><input type="checkbox" id="ai-request-female-only"> 女性ヘルパー希望／男性NG</label>
+                    <label class="ai-check"><input type="checkbox" id="ai-request-experienced"> 経験者を優先</label>
+                </div>
+                <div class="ai-note">※登録・パート・アルバイト等の固定担当者は、固定訪問先を守るためAI候補から除外します。住所は現在の登録住所からエリア近接度を推定します。</div>
+                <button class="btn btn-accent ai-recommend-button" id="btn-run-ai-recommend"><i data-lucide="sparkles"></i>担当候補を推薦</button>
+                <div id="ai-recommend-results" class="ai-results">
+                    <div class="ai-empty">希望条件を入力して「担当候補を推薦」を押してください。</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- クラウド共有 / Firebase ログイン・設定 -->
+    <div class="modal-overlay" id="modal-overlay-cloud">
+        <div class="modal-content modal-content-wide cloud-modal-content">
+            <div class="modal-header">
+                <div>
+                    <h3><i data-lucide="cloud" size="18"></i> クラウド共有</h3>
+                    <div class="modal-subtitle" id="cloud-modal-status">クラウド接続状態を確認しています。</div>
+                </div>
+                <button class="btn btn-icon-only" id="btn-close-cloud-modal"><i data-lucide="x"></i></button>
+            </div>
+            <div class="modal-body cloud-modal-body">
+                <div class="cloud-info-card">
+                    <div><strong>現在のアカウント</strong><span id="cloud-current-user">未ログイン</span></div>
+                    <div><strong>UID</strong><span class="cloud-uid" id="cloud-current-uid">-</span></div>
+                </div>
+
+                <div id="cloud-login-panel" class="cloud-section">
+                    <h4>ログイン</h4>
+                    <p class="cloud-help">Firebaseで管理者が登録したメールアドレス・パスワードを入力してください。</p>
+                    <div class="form-row">
+                        <div class="form-group"><label>メールアドレス</label><input type="email" class="form-control" id="cloud-login-email" autocomplete="username"></div>
+                        <div class="form-group"><label>パスワード</label><input type="password" class="form-control" id="cloud-login-password" autocomplete="current-password"></div>
+                    </div>
+                    <button class="btn btn-primary" id="btn-cloud-login"><i data-lucide="log-in"></i>ログイン</button>
+                </div>
+
+                <div id="cloud-signed-panel" class="cloud-section" style="display:none;">
+                    <h4>ログイン中</h4>
+                    <p class="cloud-help">このPCの変更はクラウドへ保存され、他のログイン済みPCにも反映されます。</p>
+                    <div class="cloud-inline-actions">
+                        <button class="btn" id="btn-copy-cloud-uid"><i data-lucide="copy"></i>UIDをコピー</button>
+                        <button class="btn btn-danger" id="btn-cloud-logout"><i data-lucide="log-out"></i>ログアウト</button>
+                    </div>
+                </div>
+
+                <div id="cloud-denied-panel" class="cloud-section cloud-danger-box" style="display:none;">
+                    <h4>利用権限がありません</h4>
+                    <p>Firebase Console の <code>smartshift_members</code> に、次のUIDをドキュメントIDとして登録し、<code>active = true</code> にしてください。</p>
+                    <div class="cloud-copy-value" id="cloud-denied-uid">-</div>
+                </div>
+
+                <div id="cloud-empty-panel" class="cloud-section cloud-seed-box" style="display:none;">
+                    <h4>初回のクラウド登録</h4>
+                    <p>クラウド側にSmartShift Careのデータがまだありません。最初の1台だけ、現在のデータをクラウドへ登録してください。</p>
+                    <div class="cloud-inline-actions">
+                        <button class="btn btn-primary" id="btn-cloud-seed-local"><i data-lucide="cloud-upload"></i>このPCのデータを初期登録</button>
+                        <button class="btn" id="btn-cloud-start-empty">空の状態で開始</button>
+                    </div>
+                </div>
+
+                <details class="cloud-section cloud-config-details">
+                    <summary>Firebase設定（初回のみ）</summary>
+                    <p class="cloud-help">Firebase Consoleで表示される <strong>firebaseConfig</strong> をそのまま貼り付けられます。<br>GitHubへ公開する前に <code>firebase-config.js</code> に設定済みの場合は入力不要です。</p>
+                    <textarea id="cloud-config-json" class="cloud-config-textarea" spellcheck="false" placeholder='const firebaseConfig = {
+  apiKey: "...",
+  authDomain: "...firebaseapp.com",
+  projectId: "...",
+  appId: "..."
+};'></textarea>
+                    <div class="cloud-inline-actions">
+                        <button class="btn btn-primary" id="btn-cloud-save-config">設定を保存して再読み込み</button>
+                        <button class="btn" id="btn-cloud-clear-config">このPCの設定を削除</button>
+                    </div>
+                </details>
+            </div>
+        </div>
+    </div>
+
+    <!-- 強制割り当て確認ダイアログ -->
+    <div class="modal-overlay" id="modal-overlay-force-assign">
+        <div class="modal-content" style="max-width:380px;">
+            <div class="modal-header">
+                <h3 style="color:#e53e3e;"><i data-lucide="alert-triangle" size="18" style="margin-right:6px;"></i>対応外ヘルパー</h3>
+            </div>
+            <div class="modal-body">
+                <p id="force-assign-message" style="font-size:14px; line-height:1.7; white-space:pre-wrap;"></p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn" id="btn-force-assign-cancel">キャンセル</button>
+                <button class="btn btn-danger" id="btn-force-assign-ok">それでも割り当てる</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- カレンダーモーダル -->
+    <div class="modal-overlay" id="modal-overlay-calendar">
+        <div class="modal-content" style="max-width:360px;">
+            <div class="modal-header">
+                <div style="display:flex; align-items:center; gap:8px;">
+                    <button class="btn btn-icon-only" id="btn-cal-prev-month"><i data-lucide="chevron-left"></i></button>
+                    <span id="cal-month-label" style="font-weight:700; font-size:15px; min-width:120px; text-align:center;"></span>
+                    <button class="btn btn-icon-only" id="btn-cal-next-month"><i data-lucide="chevron-right"></i></button>
+                </div>
+                <button class="btn btn-icon-only" id="btn-close-calendar"><i data-lucide="x"></i></button>
+            </div>
+            <div class="modal-body" style="padding:12px;">
+                <div class="cal-weekdays">
+                    <span style="color:#dc2626;">日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span style="color:#2563eb;">土</span>
+                </div>
+                <div id="cal-days-grid" class="cal-days-grid"></div>
+            </div>
+        </div>
+    </div>
+    <script src="https://www.gstatic.com/firebasejs/12.18.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/12.18.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore-compat.js"></script>
+    <script src="firebase-config.js"></script>
+    <script src="cloud.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
