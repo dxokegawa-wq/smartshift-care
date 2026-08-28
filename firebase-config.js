@@ -4,7 +4,7 @@
  * Updated: 2026-08-28
  */
 window.SMARTSHIFT_FIREBASE_CONFIG = {
-  apiKey: "AIzaSyCf5DTryee9P5oyI-jR5G4IQORuxlnUiwY",
+  apiKey: "AIzaSyCcXSffwQmljNGjlUeA4C0J8wllHnrGOqY",
   authDomain: "smartshift-care.firebaseapp.com",
   projectId: "smartshift-care",
   storageBucket: "smartshift-care.firebasestorage.app",
