@@ -1,13 +1,13 @@
 /**
  * SmartShift Care - Firebase configuration
  * Project: SmartShift Care
- * 2026-08-28 configured
+ * Updated: 2026-08-28
  */
 window.SMARTSHIFT_FIREBASE_CONFIG = {
-  apiKey: "AIzaSyCf5DTrvee9P5ovI-iR5G4IO0RuxlnUiwY",
+  apiKey: "AIzaSyCf5DTryee9P5oyI-jR5G4IQORuxlnUiwY",
   authDomain: "smartshift-care.firebaseapp.com",
   projectId: "smartshift-care",
   storageBucket: "smartshift-care.firebasestorage.app",
   messagingSenderId: "834753867535",
-  appId: "1:834753867535:web:96d54926c57df6a56187a"
+  appId: "1:834753867535:web:96d549266c57df6a56187a"
 };
